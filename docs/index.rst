@@ -1,14 +1,19 @@
 sptxinsight
 ===========
 
-Cell-typing, spatial-heterogeneity (H-Plot), and niche
-(niche / niche) analysis for **spatial transcriptomics**, built as a lightweight
-sibling of `WSInsight <https://github.com/huangch/wsinsight>`_.
+Spatial-transcriptomics analysis built on the `H-Plot
+<https://github.com/huangch/wsinsight>`__ engine. ``sptxinsight`` consumes
+AnnData (``adata.obsm["spatial"]`` in microns, plus a categorical
+``adata.obs["cell_type"]``) and produces per-sample layer-wise composition
+tables, cell-clustered niche labels with profile summaries, ligand-receptor
+scores, and density-gated cell-type aggregates.
 
-Where WSInsight ingests whole-slide images, ``sptxinsight`` ingests AnnData
-spatial samples (``.h5ad`` / ``.zarr``) whose coordinates are already in
-microns. It reuses WSInsight's H-Plot engine (vendored under
-``sptxinsight.insightlib``) but needs none of the heavy perception stack.
+Where WSInsight ingests whole-slide images, ``sptxinsight`` ingests spatial
+samples whose coordinates are already in microns. It vendors the WSInsight
+H-Plot engine under ``sptxinsight.insightlib`` and adds the spatial-graph
+niche discovery path (``torch`` + ``torch_geometric``), the shared PCA of
+expression features, and a CLI that talks to ``h5ad`` / ``zarr`` / cloud
+URIs (``s3://``, ``gs://``) via the same ``URIPath`` layer as WSInsight.
 
 - **Repository:** https://github.com/huangch/sptxinsight
 - **License:** Apache-2.0
@@ -20,6 +25,7 @@ microns. It reuses WSInsight's H-Plot engine (vendored under
    :caption: Contents
 
    installing
+   cli
    niche
 
 Quick start
@@ -27,21 +33,16 @@ Quick start
 
 .. code-block:: bash
 
-   pip install -e .                    # standalone
-   pip install -e '.[kurtorank]'       # optional: enable `annotate`
-   # or, inside the shared wsinsight conda env:
-   pip install --no-deps -e .
-
-   # annotate expects the exact Xenium data directory; it does not append /outs
+   pip install -e .                   # standalone (fresh env)
+   pip install -e '.[kurtorank]'      # enables `annotate`, `marker-*`
+   pip install --no-deps -e .         # inside the shared wsinsight conda env
 
    sptxinsight run \
-     -i ./samples \
+     -s ./samples \
      -o ./results \
      --base-type tumor --target-type lymphocyte
 
-Each sample must provide ``adata.obsm["spatial"]`` (N×2 micron coordinates) and
-a categorical ``adata.obs["cell_type"]``. Gene-expression and niche workflows
-additionally use an expression matrix (``X``, ``raw``, or a named layer).
+   sptxinsight niche -o ./results --clusters 8 --k-hops 3
 
 Indices and tables
 ------------------
