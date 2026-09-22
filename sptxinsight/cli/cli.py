@@ -150,6 +150,10 @@ def _describe_param(param: click.Parameter) -> dict[str, Any]:
         "help": (param.help if isinstance(param, click.Option) else "") or "",
         "multiple": bool(getattr(param, "multiple", False)),
         "is_flag": bool(getattr(param, "is_flag", False)),
+        # A counting option (-v -vv) types as int but takes no value, so a
+        # caller that renders "int" as a value field emits `--verbose 0` and
+        # Click rejects it as an extra argument.
+        "count": bool(getattr(param, "count", False)),
     }
     if isinstance(param, click.Option):
         entry["param_type"] = "option"

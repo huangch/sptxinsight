@@ -31,6 +31,29 @@ from shapely.strtree import STRtree
 # ============================ STRtree pairs (version-agnostic) ============================
 
 
+def _cell_centers(df: pd.DataFrame) -> np.ndarray:
+    """Return cell centres as an ``(N, 2)`` array.
+
+    sptxinsight's model-output CSV carries micron centres directly
+    (``center_x_um``/``center_y_um``); the wsinsight pixel path this module was
+    copied from supplies a bounding box instead. Mirrors the same precedence as
+    :func:`insight_helpers.compute_cell_center_points`.
+    """
+    if "center_x_um" in df.columns and "center_y_um" in df.columns:
+        cx = df["center_x_um"].to_numpy(float)
+        cy = df["center_y_um"].to_numpy(float)
+    elif {"minx", "miny", "width", "height"}.issubset(df.columns):
+        cx = df["minx"].to_numpy(float) + df["width"].to_numpy(float) / 2.0
+        cy = df["miny"].to_numpy(float) + df["height"].to_numpy(float) / 2.0
+    else:
+        raise KeyError(
+            "Cell centres require either 'center_x_um'/'center_y_um' or "
+            "'minx'/'miny'/'width'/'height'; got: "
+            + ", ".join(map(str, list(df.columns)[:12]))
+        )
+    return np.column_stack([cx, cy])
+
+
 def _strtree_query_pairs(tree: STRtree, items):
     """Return unique geometry index pairs that intersect, abstracting STRtree APIs."""
     if hasattr(tree, "query_bulk"):
@@ -165,9 +188,7 @@ def build_capped_voronoi_from_df(
     min_area: float = 0.0,
 ) -> Tuple[Dict[int, List[Polygon]], np.ndarray]:
     """Generate per-cluster capped Voronoi polygons and return label mapping."""
-    cx = df["minx"].to_numpy(float) + df["width"].to_numpy(float) / 2.0
-    cy = df["miny"].to_numpy(float) + df["height"].to_numpy(float) / 2.0
-    pts_all = np.column_stack([cx, cy])
+    pts_all = _cell_centers(df)
 
     niche_cols = [c for c in df.columns if c.startswith(niche_prefix)]
     if not niche_cols:
@@ -546,9 +567,7 @@ def merge_same_label_by_shared_edges_iterative(
 ) -> pd.DataFrame:
     """Merge niche Voronoi pieces of the same label using exact and tolerant edges."""
     # Step 0: centers & labels
-    cx = df["minx"].to_numpy(float) + df["width"].to_numpy(float) / 2.0
-    cy = df["miny"].to_numpy(float) + df["height"].to_numpy(float) / 2.0
-    pts_all = np.column_stack([cx, cy])
+    pts_all = _cell_centers(df)
 
     niche_cols = [c for c in df.columns if c.startswith(niche_prefix)]
     if not niche_cols:
