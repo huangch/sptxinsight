@@ -25,7 +25,7 @@ def _slide_paths_from_results(
     model_dir = results_dir / "model-outputs-csv"
     if not model_dir.exists():
         raise click.ClickException(
-            f"{model_dir} not found; run `sptxinsight ingest` first."
+            f"{model_dir} not found; run `sptxinsight run` first."
         )
     stems = sorted(p.stem for p in model_dir.iterdir() if p.suffix.lower() == ".csv")
     if not stems:

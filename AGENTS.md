@@ -17,7 +17,7 @@ Entry point `sptxinsight` (global `--backend {anndata,zarr,spatialdata}` precede
 
 Stable: `run` (ingest → H-Plot end-to-end), `ingest`, `verify`, `export`, `schema`, `niche`, `niche-profile`, plus KurtoRank-backed `annotate` / `marker-init` / `marker-rerank` (hidden without `sptxinsight[kurtorank]`).
 
-Experimental (hidden unless `SPTXINSIGHT_EXPERIMENTAL=1`): `hplot`, `hplot-finalize`, `cci` (ligand-receptor), `agg` (cell-type aggregates, e.g. TLS).
+Experimental (hidden unless `SPTXINSIGHT_EXPERIMENTAL=1`): `hplot`, `hplot-finalize`, `icpp`, `cci` (ligand-receptor), `agg` (cell-type aggregates, e.g. TLS).
 
 - `niche` runs **after** `ingest`/`run`: Delaunay cell graphs → k-hop composition features → global DGI encoder → Leiden clusters → one-hot `niche_<n>` labels.
 - Typical run: `sptxinsight run -s ./samples -o ./results --base-type tumor --target-type lymphocyte`.
@@ -50,6 +50,10 @@ Experimental (hidden unless `SPTXINSIGHT_EXPERIMENTAL=1`): `hplot`, `hplot-final
 - The `hplot` package is the **downstream, user-facing** analysis layer: it runs in the
   Jupyter environment (driven by `clawpyter`) on outputs this repo has written. Do not
   make this repo import it — that would invert the layering.
+- Graph cache `cell_centers` are stored as `int32` even for floating-point micron
+  samples, although its edges are calculated from the original coordinates. For
+  geometry requiring the true centers (e.g. ICPP), rebuild from the H-Plot
+  `center_x_um` / `center_y_um` CSV values rather than using cached centers.
 
 ## Tests & lint
 

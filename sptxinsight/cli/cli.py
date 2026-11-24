@@ -18,6 +18,7 @@ from .cci import cci
 from .export import export
 from .hplot import hplot
 from .hplot import hplot_finalize_cmd
+from .icpp import icpp
 from .niche import niche
 from .niche import niche_profile_cmd
 from .run import run
@@ -34,7 +35,7 @@ _logging_levels = ["debug", "info", "warning", "error", "critical"]
 
 # Subcommands hidden unless the user opts into experimental features by setting
 # the SPTXINSIGHT_EXPERIMENTAL environment variable. Mirrors WSInsight's gating.
-_EXPERIMENTAL_COMMANDS = ("hplot", "hplot-finalize", "cci", "agg")
+_EXPERIMENTAL_COMMANDS = ("hplot", "hplot-finalize", "icpp", "cci", "agg")
 
 
 def _experimental_enabled() -> bool:
@@ -98,6 +99,7 @@ cli.add_command(verify)
 cli.add_command(export)
 cli.add_command(hplot)
 cli.add_command(hplot_finalize_cmd)
+cli.add_command(icpp)
 cli.add_command(niche)
 cli.add_command(niche_profile_cmd)
 cli.add_command(cci)

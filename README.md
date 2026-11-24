@@ -4,8 +4,8 @@ Spatial-transcriptomics companion of [WSInsight](https://github.com/huangch/wsin
 Where WSInsight ingests whole-slide images and runs cell detection, `sptxinsight`
 starts from pre-segmented AnnData (`adata.obsm["spatial"]` in microns + a
 categorical `adata.obs["cell_type"]`) and runs H-Plot layer-wise composition,
-unsupervised niche discovery, ligand-receptor scoring, and density-gated
-cell-type aggregate detection.
+inferred cellular path profiling (ICPP), unsupervised niche discovery,
+ligand-receptor scoring, and density-gated cell-type aggregate detection.
 
 `sptxinsight` runs end-to-end on a CPU — no WSI / torch / GPU stack required at
 runtime. The niche-discovery encoder (`sptxinsight niche`) does use `torch` +
@@ -75,7 +75,7 @@ when you want a unified native-or-docker runner:
 
 ```bash
 ./sptxinsight.sh run -s ./samples -o ./results --base-type tumor --target-type lymphocyte
-./sptxinsight.sh -b docker run \
+./sptxinsight.sh --runner docker -d ./project run \
   -s ./samples -o ./results --base-type tumor --target-type lymphocyte
 ```
 
@@ -119,6 +119,7 @@ explicit opt-in (env var or extra install). Hidden commands still appear in
 | `marker-rerank` | `[kurtorank]` extra | Rerank markers against CELLxGENE Census. |
 | `hplot` | `SPTXINSIGHT_EXPERIMENTAL=1` | Compute H-Plot curves from already-ingested CSVs (cell type / gene / niche / cci / aggregate axes). |
 | `hplot-finalize` | `SPTXINSIGHT_EXPERIMENTAL=1` | Aggregate per-sample H-Plot outputs into `hplot-outputs.csv`. |
+| `icpp` | `SPTXINSIGHT_EXPERIMENTAL=1` | Infer KDE-guided paths and neighborhood profiles from H-Plot cells. |
 | `cci` | `SPTXINSIGHT_EXPERIMENTAL=1` | Per-cell ligand-receptor scoring over distance-pruned Delaunay graph. |
 | `agg` | `SPTXINSIGHT_EXPERIMENTAL=1` | Density-gated cell-type aggregate detection (e.g. TLS). |
 
@@ -126,6 +127,56 @@ explicit opt-in (env var or extra install). Hidden commands still appear in
 consumes the sptxinsight `annotated.h5ad` files directly without the intermediate
 `model-outputs-csv/` conversion step. The `ingest` module remains in the codebase
 for callers who need it programmatically.
+
+### Inferred Cellular Path Profiling (ICPP)
+
+Run H-Plot first, then trace target cells outside its base region:
+
+```bash
+sptxinsight run -s ./samples -o ./results \
+  --base-type tumor --target-type lymphocyte
+SPTXINSIGHT_EXPERIMENTAL=1 sptxinsight icpp -o ./results \
+  --max-origins 500 --seed 42
+```
+
+Coordinates in `adata.obsm["spatial"]` and all ICPP distances are in microns;
+no pixel-size conversion is applied. ICPP uses the base/target marks saved by
+H-Plot (including gene, niche, CCI, or aggregate marks). It follows the
+Gaussian KDE gradient of base cells using RK4, and records cell-type
+compositions in virtual H-Plot neighborhoods along each inferred path.
+The profile cell types are the argmax of the available `prob_*` columns.
+
+Use the **same H-Plot graph and region settings** for ICPP:
+`--max-neighbor-distance` (default 25 µm), `--k` (2), `--n` (8), and `--r`
+(0.5). For `run`, these correspond to the `--hplot-*` options. ICPP rebuilds
+the region and checks the saved hop layers; matching layers cannot prove that
+the original parameters were identical. Other defaults are KDE bandwidth
+30 µm, KDE grid spacing 5 µm, RK4 step 5 µm, total length at most 500 µm,
+50 µm after first entry, and 10 µm between profile points.
+
+Outputs are written under `icpp-outputs-csv/`:
+
+- `paths/<sample>.csv`: path fate, termination reason and entry/arc lengths.
+- `nodes/<sample>.csv`: sampled path coordinates in microns.
+- `profiles/<sample>.csv`: neighborhood validity, size and cell-type proportions.
+- `metadata/<sample>.json`: settings, counts, and input/output checksums for safe reuse.
+
+For compatibility with WSInsight, the `slide_id` column holds the **sample
+ID**, and `cell_index` is the zero-based row of the H-Plot cells CSV. In
+`signed_boundary_arc_um`, distance to first entry is positive before entry and
+negative afterward; it is empty if the path never enters. A value of −50 µm
+means 50 µm traveled after entry, not that the path remained inside the region.
+`--max-origins 500` randomly selects at most 500 eligible starting cells
+**per sample before tracing**; it does not guarantee 500 complete paths or
+enforce a per-patient limit. Select paths covering the desired window downstream.
+Existing output is reused only when its input, settings, and checksums match;
+use `--overwrite` to recompute.
+
+These are inferred paths from a static spatial snapshot, not observed cell
+migration. The default 40 µm observation-support test checks distances to
+nearby cells along each segment; it is **not** a tissue mask. Discrete steps may
+miss a narrow region, and paths may terminate before reaching it or stop after
+leaving it.
 
 ### Gene-expression H-Plots
 
