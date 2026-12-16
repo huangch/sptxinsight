@@ -48,7 +48,11 @@ _STEP_LABEL_W = 12  # pad postfix so tqdm bar geometry stays stable across steps
 # niche families selectable via --base-by/--target-by. Each maps a token to
 # the one-hot column prefix (and, in the CLI, the cells subdir) produced by the
 # matching `sptxinsight niche --niche-mode` run.
-_NICHE_FAMILY_PREFIX = {"niche": "niche_", "nichegex": "gexniche_", "nichehybrid": "hniche_"}
+_NICHE_FAMILY_PREFIX = {
+    "niche": "niche_",
+    "nichegex": "gexniche_",
+    "nichehybrid": "hniche_",
+}
 _NICHE_FAMILY_SUBDIR = {
     "niche": "niche-outputs-csv/cells",
     "nichegex": "niche-gex-outputs-csv/cells",
@@ -558,10 +562,10 @@ def hplot_generation(
     base_by: str = "celltype",
     target_by: str = "celltype",
     base_gene_threshold: float = 0.0,
-    max_neighbor_distance_um: float = 25.0,
+    max_neighbor_distance_um: float = 26.0,
     hplot_k: int = 2,
-    hplot_N: int = 8,
-    hplot_R: float = 0.5,
+    hplot_N: int = 12,
+    hplot_R: float = 0.59,
     hplot_range_max: int | None = None,
     hplot_range_min: int | None = None,
     hplot_samples_with_valid_range_only: bool = False,
@@ -698,8 +702,12 @@ def hplot_generation(
         future_to_id: dict = {}
         futures = []
         for i, args in enumerate(jobs):
-            fut = ex.submit(_worker, *args, (i % num_workers) + 1,
-                            display_id=short_ids.get(args[0].stem, args[0].stem))
+            fut = ex.submit(
+                _worker,
+                *args,
+                (i % num_workers) + 1,
+                display_id=short_ids.get(args[0].stem, args[0].stem),
+            )
             future_to_id[fut] = args[0].stem
             futures.append(fut)
         outer = tqdm(

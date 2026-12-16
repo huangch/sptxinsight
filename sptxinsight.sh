@@ -81,7 +81,7 @@ SCRIPT_DATA_DIR="${SPTXINSIGHT_DATA_DIR:-}"
 _SPT_BUILTIN_CMDS=(
     run ingest verify export schema niche niche-profile
     annotate marker-init marker-rerank
-    hplot hplot-finalize icpp cci agg
+    hplot hplot-finalize icpp iedp cci agg
 )
 
 # ---------------------------------------------------------------------------
@@ -92,8 +92,8 @@ print_usage() {
 $PROG $VERSION - run sptxinsight with one of two backends (native | docker)
 
 Usage:
-  $PROG run     --runner {native,docker} -d DIR | --data-dir DIR
-                [--gpu ID|all] [--tmpdir DIR] [--no-pull] [--dry-run] [SPTXINSIGHT_ARGS ...]
+  $PROG [--runner {native,docker}] [-d DIR | --data-dir DIR]
+        [--gpu ID|all] [--tmpdir DIR] [--no-pull] [--dry-run] SPTXINSIGHT_ARGS ...
   $PROG status
   $PROG doctor  [--runner {native,docker}]
   $PROG where
@@ -107,7 +107,7 @@ Backends (selected via --runner):
             container). SPTXINSIGHT_DATA_DIR provides the same value non-interactively.
 
 Environment overrides:
-  SPTXINSIGHT_RUNNER              Default runner when --runner is not given (native | docker)
+  SPTXINSIGHT_RUNNER               Default runner when --runner is not given (current: ${SPTXINSIGHT_RUNNER:-native})
   SPTXINSIGHT_IMAGE                Override the docker image tag
   SPTXINSIGHT_HF_CACHE_VOLUME      Override the persistent HF model cache volume name
   SPTXINSIGHT_COMMANDS_TTL_SECONDS TTL for cached subcommand list (default 86400)
@@ -124,7 +124,7 @@ Note: sptxinsight's CLI itself has a global --backend flag (anndata|zarr|spatial
 The wrapper's --runner is intentionally separate, to avoid overloading that flag.
 
 Examples:
-  $PROG run --samples ./samples --results ./results --base-type tumor --target-type lymphocyte       # native (default)
+  $PROG --runner native run --samples ./samples --results ./results --base-type tumor --target-type lymphocyte
   $PROG --runner docker -d /workspace/project run --samples ./samples --results ./results
   $PROG --runner docker -d /workspace/project --gpu 0 --tmpdir /scratch --no-pull run --samples ./samples
   $PROG --runner docker -d /workspace/project --dry-run run --samples ./samples       # print resolved docker command, do not run

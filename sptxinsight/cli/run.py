@@ -93,7 +93,7 @@ from ._common import enumerate_sample_uris
 )
 @click.option(
     "--hplot-max-neighbor-distance",
-    default=25.0,
+    default=26.0,
     type=click.FloatRange(min=0),
     help="Maximal distance (um) to a neighboring cell.",
 )
@@ -105,13 +105,13 @@ from ._common import enumerate_sample_uris
 )
 @click.option(
     "--hplot-n",
-    default=8,
+    default=12,
     type=click.IntRange(min=0),
     help="Minimal neighborhood size for tumor-region determination.",
 )
 @click.option(
     "--hplot-r",
-    default=0.5,
+    default=0.59,
     type=click.FloatRange(min=0, max=1),
     help="Minimal ratio of base cells in a neighborhood to include a cell in a region.",
 )

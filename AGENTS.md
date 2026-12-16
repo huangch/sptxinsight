@@ -17,7 +17,7 @@ Entry point `sptxinsight` (global `--backend {anndata,zarr,spatialdata}` precede
 
 Stable: `run` (ingest → H-Plot end-to-end), `ingest`, `verify`, `export`, `schema`, `niche`, `niche-profile`, plus KurtoRank-backed `annotate` / `marker-init` / `marker-rerank` (hidden without `sptxinsight[kurtorank]`).
 
-Experimental (hidden unless `SPTXINSIGHT_EXPERIMENTAL=1`): `hplot`, `hplot-finalize`, `icpp`, `cci` (ligand-receptor), `agg` (cell-type aggregates, e.g. TLS).
+Experimental (hidden unless `SPTXINSIGHT_EXPERIMENTAL=1`): `hplot`, `hplot-finalize`, `icpp`, `iedp` (inflamed/excluded/desert border profiling), `cci` (ligand-receptor), `agg` (cell-type aggregates, e.g. TLS).
 
 - `niche` runs **after** `ingest`/`run`: Delaunay cell graphs → k-hop composition features → global DGI encoder → Leiden clusters → one-hot `niche_<n>` labels.
 - Typical run: `sptxinsight run -s ./samples -o ./results --base-type tumor --target-type lymphocyte`.

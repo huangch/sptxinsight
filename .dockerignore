@@ -171,3 +171,7 @@ cython_debug/
 
 # Git metadata — never needed in the image, and it dominates the context.
 .git/
+
+# Host-only scripts containing internal registry references.
+docker-build-push-pfizer.sh
+sptxinsight-pfizer.sh

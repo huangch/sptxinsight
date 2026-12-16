@@ -37,15 +37,15 @@ from .insight_helpers import k_hop_neighbors
 from .insight_helpers import prune_edges
 
 _logger = logging.getLogger(__name__)
-_ALGORITHM = "base-kde-rk4-virtual-hplot-v2"
+_ALGORITHM = "base-kde-rk4-virtual-hplot-v3"
 
 
 @dataclass(frozen=True)
 class IcppSettings:
-    max_neighbor_distance_um: float = 25.0
+    max_neighbor_distance_um: float = 26.0
     k: int = 2
-    n: int = 8
-    r: float = 0.5
+    n: int = 12
+    r: float = 0.59
     bandwidth_um: float = 30.0
     grid_spacing_um: float = 5.0
     step_um: float = 5.0
@@ -538,6 +538,7 @@ def _write_sample(
         "neighborhood_valid",
         "neighborhood_failure",
         "neighborhood_size",
+        "neighborhood_reliable",
         "is_base_region",
         *[f"prop_{name}" for name in class_names],
     ]
@@ -615,6 +616,10 @@ def _write_sample(
                     "neighborhood_valid": valid,
                     "neighborhood_failure": reason,
                     "neighborhood_size": len(neighbors) if neighbors is not None else 0,
+                    # Same k/n/max-edge reliability rule as H-Plot; r is used only for the border.
+                    "neighborhood_reliable": bool(
+                        valid and len(neighbors) >= settings.n
+                    ),
                     "is_base_region": None,
                 }
                 if neighbors is not None:

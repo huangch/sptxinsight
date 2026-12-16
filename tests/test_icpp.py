@@ -126,6 +126,7 @@ def test_invalid_neighborhood_is_recorded_without_composition(tmp_path: Path):
     assert path["termination"] == "invalid_neighborhood"
     assert path["termination_detail"] == "duplicate_cell_centers"
     assert not profile["neighborhood_valid"]
+    assert not profile["neighborhood_reliable"]
     assert profile["neighborhood_failure"] == "duplicate_cell_centers"
     assert pd.isna(profile["prop_tumor"]) and pd.isna(profile["prop_immune"])
 
@@ -214,6 +215,10 @@ def test_anndata_to_icpp_preserves_microns_and_full_profile(hplot_results):
         assert len(matching) == 1
         assert selected.iloc[matching[0]]["neighborhood_valid"]
     np.testing.assert_allclose(selected.filter(like="prop_").to_numpy().sum(axis=1), 1)
+    reliable = profiles["neighborhood_valid"] & (
+        profiles["neighborhood_size"] >= IcppSettings().n
+    )
+    assert profiles["neighborhood_reliable"].eq(reliable).all()
 
 
 def test_gene_defined_hplot_marks_drive_icpp(hplot_results):

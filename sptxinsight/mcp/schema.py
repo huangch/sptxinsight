@@ -29,7 +29,7 @@ STABLE_COMMANDS: frozenset[str] = frozenset(
     }
 )
 EXPERIMENTAL_COMMANDS: frozenset[str] = frozenset(
-    {"hplot", "hplot-finalize", "icpp", "cci", "agg"}
+    {"hplot", "hplot-finalize", "icpp", "iedp", "cci", "agg"}
 )
 
 # Commands that may run for many minutes or hours. These are exposed as
@@ -47,6 +47,7 @@ LONG_RUNNING_COMMANDS: frozenset[str] = frozenset(
         "niche",
         "hplot",
         "icpp",
+        "iedp",
         "cci",
         "agg",
     }

@@ -13,8 +13,8 @@ image is ever opened.
 
 from __future__ import annotations
 
-from collections import Counter
 import logging
+from collections import Counter
 from typing import List
 from typing import Sequence
 
@@ -125,10 +125,10 @@ def run_hplot(
     target_by: str = "celltype",
     expression_matrix: str = "X",
     base_gene_threshold: float = 0.0,
-    max_neighbor_distance_um: float = 25.0,
+    max_neighbor_distance_um: float = 26.0,
     hplot_k: int = 2,
-    hplot_N: int = 8,
-    hplot_R: float = 0.5,
+    hplot_N: int = 12,
+    hplot_R: float = 0.59,
     hplot_range_max: int | None = None,
     hplot_range_min: int | None = None,
     samples_with_valid_range_only: bool = False,

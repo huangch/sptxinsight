@@ -4,13 +4,15 @@ Spatial-transcriptomics companion of [WSInsight](https://github.com/huangch/wsin
 Where WSInsight ingests whole-slide images and runs cell detection, `sptxinsight`
 starts from pre-segmented AnnData (`adata.obsm["spatial"]` in microns + a
 categorical `adata.obs["cell_type"]`) and runs H-Plot layer-wise composition,
-inferred cellular path profiling (ICPP), unsupervised niche discovery,
+inferred cellular path profiling (ICPP), inflamed / excluded / desert
+border profiling (IED-Profiling), unsupervised niche discovery,
 ligand-receptor scoring, and density-gated cell-type aggregate detection.
 
 `sptxinsight` runs end-to-end on a CPU — no WSI / torch / GPU stack required at
 runtime. The niche-discovery encoder (`sptxinsight niche`) does use `torch` +
 `torch_geometric`; an NVIDIA GPU speeds it up via `--amp`, but CPU training is
 supported.
+`sptxinsight iedp` uses `torch` on the CPU by default (`--device cuda:N` optional).
 
 - **Python:** 3.11+
 - **License:** Apache-2.0
@@ -81,6 +83,11 @@ when you want a unified native-or-docker runner:
 
 `./sptxinsight.sh` mirrors the same pattern as `wsinsight.sh`. See `sptxinsight.sh --help`.
 
+For a private registry, authenticate with `docker login <registry-host>` and
+set `SPTXINSIGHT_IMAGE` to the full image reference. Pass `--dry-run` before the
+SPTxInsight subcommand to check the selected image and mounts without pulling
+or starting a container.
+
 ### `sptx-list://` manifest
 
 One sample path per line; blank lines and `#` comments are ignored. An optional
@@ -120,6 +127,7 @@ explicit opt-in (env var or extra install). Hidden commands still appear in
 | `hplot` | `SPTXINSIGHT_EXPERIMENTAL=1` | Compute H-Plot curves from already-ingested CSVs (cell type / gene / niche / cci / aggregate axes). |
 | `hplot-finalize` | `SPTXINSIGHT_EXPERIMENTAL=1` | Aggregate per-sample H-Plot outputs into `hplot-outputs.csv`. |
 | `icpp` | `SPTXINSIGHT_EXPERIMENTAL=1` | Infer KDE-guided paths and neighborhood profiles from H-Plot cells. |
+| `iedp` | `SPTXINSIGHT_EXPERIMENTAL=1` | Label H-Plot border points as inflamed / excluded / desert (IED-Profiling). |
 | `cci` | `SPTXINSIGHT_EXPERIMENTAL=1` | Per-cell ligand-receptor scoring over distance-pruned Delaunay graph. |
 | `agg` | `SPTXINSIGHT_EXPERIMENTAL=1` | Density-gated cell-type aggregate detection (e.g. TLS). |
 
@@ -147,8 +155,8 @@ compositions in virtual H-Plot neighborhoods along each inferred path.
 The profile cell types are the argmax of the available `prob_*` columns.
 
 Use the **same H-Plot graph and region settings** for ICPP:
-`--max-neighbor-distance` (default 25 µm), `--k` (2), `--n` (8), and `--r`
-(0.5). For `run`, these correspond to the `--hplot-*` options. ICPP rebuilds
+`--max-neighbor-distance` (default 26 µm), `--k` (2), `--n` (12), and `--r`
+(0.59). For `run`, these correspond to the `--hplot-*` options. ICPP rebuilds
 the region and checks the saved hop layers; matching layers cannot prove that
 the original parameters were identical. Other defaults are KDE bandwidth
 30 µm, KDE grid spacing 5 µm, RK4 step 5 µm, total length at most 500 µm,
@@ -177,6 +185,68 @@ migration. The default 40 µm observation-support test checks distances to
 nearby cells along each segment; it is **not** a tissue mask. Discrete steps may
 miss a narrow region, and paths may terminate before reaching it or stop after
 leaving it.
+
+### IED-Profiling (inflamed / excluded / desert)
+
+`iedp` reuses the ICPP path engine but starts from the H-Plot border (hop
+layer 0), thinned to one anchor per `--anchor-spacing-um` grid cell (at most
+`--max-anchors` per sample). From each anchor the base-cell KDE is ascended
+into the base region to its density maximum (no length limit unless `--inside-um`
+is given) and descended out of it to a natural endpoint (no length limit unless
+`--outside-um` is given; `--outside-coast-ratio r` keeps the previous heading where
+the KDE gradient falls below `r` times its value at the anchor, until a hard limit or
+another base-cell cluster ahead); virtual H-Plot neighborhoods are sampled every 10 µm and
+pooled per side into target (`k`), non-base (`nb`) and total (`n`) counts.
+
+```bash
+SPTXINSIGHT_EXPERIMENTAL=1 sptxinsight iedp -o ./results \
+  --target-types cd8_t --patient-map patients.csv
+```
+
+The H-Plot, ICPP and IEDP graph defaults (`--max-neighbor-distance 26`, `--k 2`,
+`--n 12`, `--r 0.59`) and the IEDP KDE bandwidth (10 µm) match WSInsight. They were
+selected by held-out tumour-border agreement on TIGER H&E ROIs and have not been
+recalibrated on spatial-transcriptomics segmentations. Earlier releases used 25 µm,
+`n 8`, `r 0.5` and a 30 µm IEDP bandwidth; pass those options to reproduce older
+results. ICPP keeps its 30 µm bandwidth.
+
+Each anchor gets local scores, with `p~ = (k + 0.5) / (n + 1)`:
+`I_score = p~(k_in, n_in)` (target / all cells inside),
+`E_score = p~_out / (p~_in + p~_out)` and `D_score = 1 - max(p~_in, p~_out)`
+(target / non-base cells). Labels, in order (IED rule v2): **U** if either side
+has fewer than `--min-cells` non-base cells; **I** if `I_score > tau_I`; **E**
+if `E_score > tau_E` and the outside is not target-scarce
+(`D_score <= tau_D`); **D** if `D_score > tau_D`; **M** otherwise.
+`tau_I` and `tau_E` are `--q-high` quantiles and `tau_D` the `--q-mid` quantile
+of a label-permutation null (`--n-permutations` per sample; all labels permuted
+within inside/outside for `tau_I`, target labels over all non-base cells for
+`tau_E`/`tau_D`) that uses only cell positions and labels, never outcomes.
+Every patient has equal weight; pass `--patient-map` (CSV with
+`slide_id,patient`, `slide_id` = sample ID) when a patient has several samples, otherwise each
+sample is its own patient. CIs come from a patient bootstrap (`--n-boot`). To
+apply thresholds from another cohort, pass `--thresholds thresholds.json`
+(keys `tau_I`, `tau_E`, `tau_D`).
+
+Each sample is summarised as **Global-IED** in `slide_summary.csv`:
+`global_I_score` and `global_D_score` are the mean local scores of determinate
+(non-U) anchors; `global_E_score` is the mean over determinate non-D anchors
+(empty if none), because without target cells on either side the smoothed E
+score carries no gradient; `global_{I,E,D,M}_label` is the fraction of
+determinate anchors with that label and `global_label` the most frequent label.
+`patient_summary.csv` averages these over each patient's samples with equal
+weight.
+
+`--target-types` replaces H-Plot's target marks with one or more cell types
+(for example several T-cell classes); without it the H-Plot target marks are
+used. The excluded phenotype is defined by CD8 T cells, so prefer a CD8 class
+when the panel resolves one. Use the same H-Plot graph and region settings as
+for ICPP. `--device cuda:N` runs tracing and the null on a GPU (torch).
+
+Outputs under `iedp-outputs-csv/`: per-sample `anchors/`, `null/`, `profiles/`
+and `metadata/` (cached and reused like ICPP; `--overwrite` to recompute), plus
+cohort-level `thresholds.json`, `anchor_labels.csv` (local scores and labels),
+`slide_summary.csv` and `patient_summary.csv` (Global-IED), which are
+recomputed on every run.
 
 ### Gene-expression H-Plots
 
